@@ -969,16 +969,30 @@ function parseLocaleNumber(val) {
   if (val == null) return 0;
   let s = String(val).trim();
   if (!s) return 0;
-  // Normalize comma to dot for decimals
-  s = s.replace(/,/g, '.');
-  // Strip spaces
-  s = s.replace(/\s+/g, '');
-  // If multiple dots (thousand separators), keep the last as decimal separator
-  const parts = s.split('.');
-  if (parts.length > 2) {
-    const dec = parts.pop();
-    s = parts.join('') + '.' + dec;
+
+  // If it contains a comma, we assume id-ID format.
+  // Dots are thousand separators, comma is decimal.
+  if (s.includes(',')) {
+    s = s.replace(/\./g, '').replace(/,/g, '.');
   }
+  // No comma. Now it's ambiguous. Let's look at the part after the last dot.
+  else if (s.includes('.')) {
+    const parts = s.split('.');
+    const lastPart = parts[parts.length - 1];
+    // If the part after the last dot is 3 digits long, and there are other dots, it's likely a thousand separator.
+    // e.g., 1.500, 1.500.000
+    if (lastPart.length === 3 && parts.length > 1) {
+       s = s.replace(/\./g, ''); // Treat all as thousand separators
+    }
+    // Otherwise, treat the last dot as a decimal.
+    // e.g., 1.5, 1.50
+    else {
+      // This is what the original function did, more or less
+      const dec = parts.pop();
+      s = parts.join('') + '.' + dec;
+    }
+  }
+
   const n = Number(s);
   return isNaN(n) ? 0 : n;
 }
